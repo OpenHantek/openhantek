@@ -620,6 +620,8 @@ void DsoWidget::updateSpectrumUsed(ChannelID channel, bool used) {
 
     updateSpectrumDetails(channel);
     updateMarkerDetails();
+    mainScope->update();
+    zoomScope->update();
 }
 
 /// \brief Handles modeChanged signal from the trigger dock.
@@ -694,6 +696,8 @@ void DsoWidget::updateVoltageUsed(ChannelID channel, bool used) {
     setMeasurementVisible(channel);
     updateVoltageDetails(channel);
     updateMarkerDetails();
+    mainScope->update();
+    zoomScope->update();
 }
 
 /// \brief Change the record length.
@@ -718,7 +722,8 @@ void DsoWidget::updateZoom(bool enabled) {
 
     updateMarkerDetails();
 
-    repaint();
+    mainScope->update();
+    zoomScope->update();
 }
 
 /// \brief Prints analyzed data.

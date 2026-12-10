@@ -1104,6 +1104,14 @@ void HantekDsoControl::run() {
         controlCommand = controlCommand->next;
     }
 
+    // While paused, no new samples are fetched or emitted. Skip the capture
+    // state machine entirely (it would still poll the device for its state)
+    // and keep a slow idle tick so pending settings and a resume still work.
+    if (!this->sampling) {
+        QTimer::singleShot(100, this, &HantekDsoControl::run);
+        return;
+    }
+
     // State machine for the device communication
     if (isRollMode()) {
         // Roll mode

@@ -21,13 +21,18 @@
 #include "settings.h"
 
 #include <QFileDialog>
+#include <QTimer>
 #include <QLineEdit>
 #include <QMessageBox>
 
 MainWindow::MainWindow(HantekDsoControl *dsoControl, DsoSettings *settings, ExporterRegistry *exporterRegistry,
-                       QWidget *parent)
-    : QMainWindow(parent), ui(new Ui::MainWindow), mSettings(settings), exporterRegistry(exporterRegistry) {
+                       PostProcessing *postProcessing, QWidget *parent)
+    : QMainWindow(parent), ui(new Ui::MainWindow), mSettings(settings), exporterRegistry(exporterRegistry),
+      dsoControl(dsoControl), postProcessing(postProcessing), reprocessTimer(new QTimer(this)) {
     ui->setupUi(this);
+    reprocessTimer->setSingleShot(true);
+    reprocessTimer->setInterval(0);
+    connect(reprocessTimer, &QTimer::timeout, this, &MainWindow::reprocessLastSamples);
     ui->actionSave->setIcon(iconFont->icon(fa::save));
     ui->actionAbout->setIcon(iconFont->icon(fa::questioncircle));
     ui->actionOpen->setIcon(iconFont->icon(fa::folderopen));
@@ -200,9 +205,11 @@ MainWindow::MainWindow(HantekDsoControl *dsoControl, DsoSettings *settings, Expo
     });
     connect(voltageDock, &VoltageDock::gainChanged, dsoWidget, &DsoWidget::updateVoltageGain);
     connect(dsoWidget, &DsoWidget::offsetChanged, [this, dsoControl, spec](ChannelID channel) {
+        requestReprocess();
         if (channel >= spec->channels) return;
         dsoControl->setOffset(channel, (mSettings->scope.voltage[channel].offset / DIVS_VOLTAGE) + 0.5);
     });
+    connect(dsoWidget, &DsoWidget::triggerPositionChanged, this, [this](double) { requestReprocess(); });
 
     connect(voltageDock, &VoltageDock::usedChanged, dsoWidget, &DsoWidget::updateVoltageUsed);
     connect(spectrumDock, &SpectrumDock::usedChanged, dsoWidget, &DsoWidget::updateSpectrumUsed);
@@ -220,6 +227,11 @@ MainWindow::MainWindow(HantekDsoControl *dsoControl, DsoSettings *settings, Expo
         }
         this->ui->actionSampling->setChecked(enabled);
     });
+
+    // Keep the paused display in sync with settings that affect the generated graph vertices.
+    connect(spectrumDock, &SpectrumDock::usedChanged, this, [this](ChannelID, bool) { requestReprocess(); });
+    connect(spectrumDock, &SpectrumDock::magnitudeChanged, this, [this](ChannelID, double) { requestReprocess(); });
+    connect(voltageDock, &VoltageDock::usedChanged, this, [this](ChannelID, bool) { requestReprocess(); });
     connect(this->ui->actionSampling, &QAction::triggered, dsoControl, &HantekDsoControl::enableSampling);
     this->ui->actionSampling->setChecked(dsoControl->isSampling());
 
@@ -320,13 +332,38 @@ MainWindow::MainWindow(HantekDsoControl *dsoControl, DsoSettings *settings, Expo
 
 MainWindow::~MainWindow() { delete ui; }
 
-void MainWindow::showNewData(std::shared_ptr<PPresult> data) { dsoWidget->showNew(data); }
+void MainWindow::showNewData(std::shared_ptr<PPresult> data) {
+    lastDataTime.restart();
+    dsoWidget->showNew(data);
+}
 
 void MainWindow::exporterStatusChanged(const QString &exporterName, const QString &status) {
     ui->statusbar->showMessage(tr("%1: %2").arg(exporterName).arg(status));
 }
 
 void MainWindow::exporterProgressChanged() { exporterRegistry->checkForWaitingExporters(); }
+
+void MainWindow::requestReprocess() {
+    // While acquisition is paused or stuck waiting for a trigger, no new samples
+    // are arriving, but settings that shape the graphs can still change.
+    if (!dsoControl->isSampling() || !lastDataTime.isValid() || lastDataTime.elapsed() > 500)
+        reprocessTimer->start();
+}
+
+void MainWindow::reprocessLastSamples() {
+    if (dsoControl->isSampling() && lastDataTime.isValid() && lastDataTime.elapsed() <= 500) return;
+
+    // Graph vertices are generated during post-processing with the current scope
+    // settings baked in, so re-run the pipeline on the last captured samples.
+    const DSOsamples &lastSamples = dsoControl->getLastSamples();
+    {
+        QReadLocker locker(&lastSamples.lock);
+        if (lastSamples.data.empty() || lastSamples.data[0].empty()) return;
+    }
+    // PostProcessing lives in its own thread; invoke its slot there.
+    QMetaObject::invokeMethod(postProcessing, "redisplay", Qt::QueuedConnection,
+                              Q_ARG(const DSOsamples *, &lastSamples));
+}
 
 /// \brief Save the settings before exiting.
 /// \param event The close event that should be handled.

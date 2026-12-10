@@ -29,7 +29,6 @@ class PostProcessing : public QObject {
      */
     void registerProcessor(Processor *processor);
 
-
   private:
     /// A new `PPresult` is created for each new input. We need to know the channel size.
     const unsigned channelCount;
@@ -38,6 +37,7 @@ class PostProcessing : public QObject {
     ///
     std::unique_ptr<PPresult> currentData;
     static void convertData(const DSOsamples *source, PPresult *destination);
+    void process(const DSOsamples *data, bool runExporters);
   public slots:
     /**
      * Start processing new data. The actual data may be processed in another thread if you have moved
@@ -45,6 +45,8 @@ class PostProcessing : public QObject {
      * @param data
      */
     void input(const DSOsamples *data);
+    /// Process data without feeding exporters (for redisplaying the same samples).
+    void redisplay(const DSOsamples *data);
 signals:
     void processingFinished(std::shared_ptr<PPresult> result);
 };

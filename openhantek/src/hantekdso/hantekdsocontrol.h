@@ -294,3 +294,4 @@ class HantekDsoControl : public QObject {
 };
 
 Q_DECLARE_METATYPE(DSOsamples *)
+Q_DECLARE_METATYPE(const DSOsamples *)
