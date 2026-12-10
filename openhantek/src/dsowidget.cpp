@@ -67,7 +67,7 @@ DsoWidget::DsoWidget(DsoSettingsScope *scope, DsoSettingsView *view, const Dso::
         // Combined channel info: name + mode + range + spectrum span
         measurementNameLabel.push_back(new QLabel());
         measurementNameLabel[channel]->setPalette(tablePalette);
-        measurementNameLabel[channel]->setToolTip(tr("Channel name, coupling mode, voltage range, spectrum span; for trigger source channel: trigger slope, trigger level, pretrigger percentage"));
+        measurementNameLabel[channel]->setToolTip(tr("Channel name, coupling mode, voltage range; for trigger source channel: trigger slope, trigger level, pretrigger percentage; spectrum span"));
         measurementAmplitudeLabel.push_back(new QLabel());
         measurementAmplitudeLabel[channel]->setAlignment(Qt::AlignRight);
         measurementAmplitudeLabel[channel]->setPalette(palette);
@@ -543,7 +543,7 @@ void DsoWidget::updateVoltageDetails(ChannelID channel) {
     updateChannelInfoLabel(channel);
 }
 
-/// \brief Update the combined channel info label (name + mode + range + spectrum span)
+/// \brief Update the combined channel info label (name + mode + range + trigger info + spectrum span)
 void DsoWidget::updateChannelInfoLabel(ChannelID channel) {
     if (channel >= scope->voltage.size()) return;
 
