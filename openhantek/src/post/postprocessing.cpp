@@ -1,7 +1,9 @@
 #include "postprocessing.h"
+#include "hantekdso/hantekdsocontrol.h"
 
 PostProcessing::PostProcessing(unsigned channelCount) : channelCount(channelCount) {
     qRegisterMetaType<std::shared_ptr<PPresult>>();
+    qRegisterMetaType<const DSOsamples *>();
 }
 
 void PostProcessing::registerProcessor(Processor *processor) { processors.push_back(processor); }
@@ -21,9 +23,20 @@ void PostProcessing::convertData(const DSOsamples *source, PPresult *destination
 }
 
 void PostProcessing::input(const DSOsamples *data) {
+    process(data, true);
+}
+
+void PostProcessing::redisplay(const DSOsamples *data) {
+    process(data, false);
+}
+
+void PostProcessing::process(const DSOsamples *data, bool runExporters) {
     currentData.reset(new PPresult(channelCount));
     convertData(data, currentData.get());
-    for (Processor *p : processors) p->process(currentData.get());
+    for (Processor *p : processors) {
+        if (!runExporters && p->isExporter()) continue;
+        p->process(currentData.get());
+    }
     std::shared_ptr<PPresult> res = std::move(currentData);
     emit processingFinished(res);
 }

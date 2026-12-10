@@ -1,8 +1,11 @@
 #pragma once
 #include "post/ppresult.h"
+#include "post/postprocessing.h"
 #include <QMainWindow>
 #include <memory>
+#include <QElapsedTimer>
 
+class QTimer;
 class SpectrumGenerator;
 class HantekDsoControl;
 class DsoSettings;
@@ -25,7 +28,7 @@ class MainWindow : public QMainWindow {
 
   public:
     explicit MainWindow(HantekDsoControl *dsoControl, DsoSettings *mSettings, ExporterRegistry *exporterRegistry,
-                        QWidget *parent = 0);
+                        PostProcessing *postProcessing, QWidget *parent = 0);
     ~MainWindow();
   public slots:
     void showNewData(std::shared_ptr<PPresult> data);
@@ -44,4 +47,12 @@ class MainWindow : public QMainWindow {
     // Settings used for the whole program
     DsoSettings *mSettings;
     ExporterRegistry *exporterRegistry;
+    HantekDsoControl *dsoControl;
+    PostProcessing *postProcessing;
+    QTimer *reprocessTimer;
+    QElapsedTimer lastDataTime; ///< Invalid until the first result arrives
+
+    /// Re-run post processing on the last captured samples while acquisition is paused.
+    void requestReprocess();
+    void reprocessLastSamples();
 };

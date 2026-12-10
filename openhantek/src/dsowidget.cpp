@@ -33,7 +33,7 @@ DsoWidget::DsoWidget(DsoSettingsScope *scope, DsoSettingsView *view, const Dso::
 
     // Palette for this widget
     QPalette palette;
-    palette.setColor(QPalette::Background, view->screen.background);
+    palette.setColor(QPalette::Window, view->screen.background);
     palette.setColor(QPalette::WindowText, view->screen.text);
 
     setupSliders(mainSliders);
@@ -43,100 +43,62 @@ DsoWidget::DsoWidget(DsoSettingsScope *scope, DsoSettingsView *view, const Dso::
         mainSliders.markerSlider->setValue(marker, this->scope->getMarker(marker));
         mainScope->updateCursor(cursorIndex);
         zoomScope->updateCursor(cursorIndex);
+        if (cursorIndex == 0) updateMarkerDetails(); // Only horizontal cursor affects marker positions
     });
     connect(zoomScope, &GlScope::markerMoved, [this](unsigned cursorIndex, unsigned marker) {
         mainScope->updateCursor(cursorIndex);
         zoomScope->updateCursor(cursorIndex);
+        if (cursorIndex == 0) updateMarkerDetails();
     });
-
-    // The table for the settings
-    settingsTriggerLabel = new QLabel();
-    settingsTriggerLabel->setMinimumWidth(160);
-    settingsTriggerLabel->setIndent(5);
-    settingsRecordLengthLabel = new QLabel();
-    settingsRecordLengthLabel->setAlignment(Qt::AlignRight);
-    settingsRecordLengthLabel->setPalette(palette);
-    settingsSamplerateLabel = new QLabel();
-    settingsSamplerateLabel->setAlignment(Qt::AlignRight);
-    settingsSamplerateLabel->setPalette(palette);
-    settingsTimebaseLabel = new QLabel();
-    settingsTimebaseLabel->setAlignment(Qt::AlignRight);
-    settingsTimebaseLabel->setPalette(palette);
-    settingsFrequencybaseLabel = new QLabel();
-    settingsFrequencybaseLabel->setAlignment(Qt::AlignRight);
-    settingsFrequencybaseLabel->setPalette(palette);
-    swTriggerStatus = new QLabel();
-    swTriggerStatus->setMinimumWidth(30);
-    swTriggerStatus->setText(tr("TR"));
-    swTriggerStatus->setAlignment(Qt::AlignCenter);
-    swTriggerStatus->setAutoFillBackground(true);
-    swTriggerStatus->setVisible(false);
-    settingsLayout = new QHBoxLayout();
-    settingsLayout->addWidget(swTriggerStatus);
-    settingsLayout->addWidget(settingsTriggerLabel);
-    settingsLayout->addWidget(settingsRecordLengthLabel, 1);
-    settingsLayout->addWidget(settingsSamplerateLabel, 1);
-    settingsLayout->addWidget(settingsTimebaseLabel, 1);
-    settingsLayout->addWidget(settingsFrequencybaseLabel, 1);
-
-    // The table for the marker details
-    markerInfoLabel = new QLabel();
-    markerInfoLabel->setMinimumWidth(160);
-    markerInfoLabel->setPalette(palette);
-    markerTimeLabel = new QLabel();
-    markerTimeLabel->setAlignment(Qt::AlignRight);
-    markerTimeLabel->setPalette(palette);
-    markerFrequencyLabel = new QLabel();
-    markerFrequencyLabel->setAlignment(Qt::AlignRight);
-    markerFrequencyLabel->setPalette(palette);
-    markerTimebaseLabel = new QLabel();
-    markerTimebaseLabel->setAlignment(Qt::AlignRight);
-    markerTimebaseLabel->setPalette(palette);
-    markerFrequencybaseLabel = new QLabel();
-    markerFrequencybaseLabel->setAlignment(Qt::AlignRight);
-    markerFrequencybaseLabel->setPalette(palette);
-    markerLayout = new QHBoxLayout();
-    markerLayout->addWidget(markerInfoLabel);
-    markerLayout->addWidget(markerTimeLabel, 1);
-    markerLayout->addWidget(markerFrequencyLabel, 1);
-    markerLayout->addWidget(markerTimebaseLabel, 1);
-    markerLayout->addWidget(markerFrequencybaseLabel, 1);
 
     // The table for the measurements
     QPalette tablePalette = palette;
     measurementLayout = new QGridLayout();
     measurementLayout->setColumnMinimumWidth(0, 64);
-    measurementLayout->setColumnMinimumWidth(1, 32);
+    measurementLayout->setColumnStretch(1, 2);
     measurementLayout->setColumnStretch(2, 2);
-    measurementLayout->setColumnStretch(3, 2);
+    measurementLayout->setColumnStretch(3, 3);
     measurementLayout->setColumnStretch(4, 3);
-    measurementLayout->setColumnStretch(5, 3);
+    measurementLayout->setColumnStretch(5, 2);
+
     for (ChannelID channel = 0; channel < scope->voltage.size(); ++channel) {
+        int row = channel; // Start at row 0 (no headers)
         tablePalette.setColor(QPalette::WindowText, view->screen.voltage[channel]);
-        measurementNameLabel.push_back(new QLabel(scope->voltage[channel].name));
+        // Combined channel info: name + mode + range + spectrum span
+        measurementNameLabel.push_back(new QLabel());
         measurementNameLabel[channel]->setPalette(tablePalette);
-        measurementMiscLabel.push_back(new QLabel());
-        measurementMiscLabel[channel]->setPalette(tablePalette);
-        measurementGainLabel.push_back(new QLabel());
-        measurementGainLabel[channel]->setAlignment(Qt::AlignRight);
-        measurementGainLabel[channel]->setPalette(tablePalette);
-        tablePalette.setColor(QPalette::WindowText, view->screen.spectrum[channel]);
-        measurementMagnitudeLabel.push_back(new QLabel());
-        measurementMagnitudeLabel[channel]->setAlignment(Qt::AlignRight);
-        measurementMagnitudeLabel[channel]->setPalette(tablePalette);
+        measurementNameLabel[channel]->setToolTip(tr("Channel name, coupling mode, voltage range; for trigger source channel: trigger slope, trigger level, pretrigger percentage; spectrum span"));
         measurementAmplitudeLabel.push_back(new QLabel());
         measurementAmplitudeLabel[channel]->setAlignment(Qt::AlignRight);
         measurementAmplitudeLabel[channel]->setPalette(palette);
+        measurementAmplitudeLabel[channel]->setToolTip(tr("Measured peak-to-peak amplitude (Vpp)"));
         measurementFrequencyLabel.push_back(new QLabel());
         measurementFrequencyLabel[channel]->setAlignment(Qt::AlignRight);
         measurementFrequencyLabel[channel]->setPalette(palette);
+        measurementFrequencyLabel[channel]->setToolTip(tr("Frequency of the signal (autocorrelation)"));
+        
+        measurementMarker1Label.push_back(new QLabel());
+        measurementMarker1Label[channel]->setAlignment(Qt::AlignRight);
+        measurementMarker1Label[channel]->setPalette(palette);
+        measurementMarker1Label[channel]->setToolTip(tr("Voltage at active cursor position (horizontal time markers interpolate waveform; per-channel cursor uses its Y position)"));
+        
+        measurementMarker2Label.push_back(new QLabel());
+        measurementMarker2Label[channel]->setAlignment(Qt::AlignRight);
+        measurementMarker2Label[channel]->setPalette(palette);
+        measurementMarker2Label[channel]->setToolTip(tr("Voltage at active cursor position (horizontal time markers interpolate waveform; per-channel cursor uses its Y position)"));
+        
+        measurementMarkerAvgLabel.push_back(new QLabel());
+        measurementMarkerAvgLabel[channel]->setAlignment(Qt::AlignRight);
+        measurementMarkerAvgLabel[channel]->setPalette(palette);
+        measurementMarkerAvgLabel[channel]->setToolTip(tr("Average (signed mean) voltage between markers (horizontal time markers only)"));
+        
         setMeasurementVisible(channel);
-        measurementLayout->addWidget(measurementNameLabel[channel], (int)channel, 0);
-        measurementLayout->addWidget(measurementMiscLabel[channel], (int)channel, 1);
-        measurementLayout->addWidget(measurementGainLabel[channel], (int)channel, 2);
-        measurementLayout->addWidget(measurementMagnitudeLabel[channel], (int)channel, 3);
-        measurementLayout->addWidget(measurementAmplitudeLabel[channel], (int)channel, 4);
-        measurementLayout->addWidget(measurementFrequencyLabel[channel], (int)channel, 5);
+        measurementLayout->addWidget(measurementNameLabel[channel], row, 0);
+        measurementLayout->addWidget(measurementMarker1Label[channel], row, 1);
+        measurementLayout->addWidget(measurementMarker2Label[channel], row, 2);
+        measurementLayout->addWidget(measurementMarkerAvgLabel[channel], row, 3);
+        measurementLayout->addWidget(measurementAmplitudeLabel[channel], row, 4);
+        measurementLayout->addWidget(measurementFrequencyLabel[channel], row, 5);
         if ((unsigned)channel < spec->channels)
             updateVoltageCoupling((unsigned)channel);
         else
@@ -156,6 +118,7 @@ DsoWidget::DsoWidget(DsoSettingsScope *scope, DsoSettingsView *view, const Dso::
         cursorDataGrid->addItem(scope->spectrum[channel].name, view->screen.spectrum[channel]);
     }
     cursorDataGrid->selectItem(0);
+    cursorDataGrid->finalizeLayout();
 
     connect(cursorDataGrid, &DataGrid::itemSelected, [this] (unsigned index) {
         mainScope->cursorSelected(index);
@@ -200,7 +163,6 @@ DsoWidget::DsoWidget(DsoSettingsScope *scope, DsoSettingsView *view, const Dso::
     mainLayout->setColumnMinimumWidth(4, mainSliders.triggerPositionSlider->postMargin());
     mainLayout->setSpacing(0);
     int row = 0;
-    mainLayout->addLayout(settingsLayout, row++, 1, 1, 5);
     // 5x5 box for mainScope & mainSliders
     mainLayout->setRowMinimumHeight(row + 1, mainSliders.offsetSlider->preMargin());
     mainLayout->setRowMinimumHeight(row + 3, mainSliders.offsetSlider->postMargin());
@@ -211,9 +173,6 @@ DsoWidget::DsoWidget(DsoSettingsScope *scope, DsoSettingsView *view, const Dso::
     mainLayout->addWidget(mainSliders.triggerLevelSlider, row + 1, 4, 3, 2, Qt::AlignLeft);
     mainLayout->addWidget(mainSliders.markerSlider, row + 3, 2, 2, 3, Qt::AlignTop);
     row += 5;
-    // Separators and markerLayout
-    mainLayout->setRowMinimumHeight(row++, 5);
-    mainLayout->addLayout(markerLayout, row++, 1, 1, 5);
     mainLayout->setRowMinimumHeight(row++, 4);
     // 5x5 box for zoomScope & zoomSliders
     zoomScopeRow = row + 2;
@@ -230,7 +189,7 @@ DsoWidget::DsoWidget(DsoSettingsScope *scope, DsoSettingsView *view, const Dso::
 
     // The widget itself
     setPalette(palette);
-    setBackgroundRole(QPalette::Background);
+    setBackgroundRole(QPalette::Window);
     setAutoFillBackground(true);
     setLayout(mainLayout);
 
@@ -352,38 +311,28 @@ void DsoWidget::setMeasurementVisible(ChannelID channel) {
     bool visible = scope->voltage[channel].used || scope->spectrum[channel].used;
 
     measurementNameLabel[channel]->setVisible(visible);
-    measurementMiscLabel[channel]->setVisible(visible);
 
     measurementAmplitudeLabel[channel]->setVisible(visible);
     measurementFrequencyLabel[channel]->setVisible(visible);
     if (!visible) {
-        measurementGainLabel[channel]->setText(QString());
         measurementAmplitudeLabel[channel]->setText(QString());
         measurementFrequencyLabel[channel]->setText(QString());
     }
 
-    measurementGainLabel[channel]->setVisible(scope->voltage[channel].used);
-    if (!scope->voltage[channel].used) { measurementGainLabel[channel]->setText(QString()); }
-
-    measurementMagnitudeLabel[channel]->setVisible(scope->spectrum[channel].used);
-    if (!scope->spectrum[channel].used) { measurementMagnitudeLabel[channel]->setText(QString()); }
+    // Marker voltage labels visible when channel is used (show instantaneous values, empty if no cursors)
+    if (channel < measurementMarker1Label.size()) {
+        measurementMarker1Label[channel]->setVisible(visible);
+        measurementMarker2Label[channel]->setVisible(visible);
+        measurementMarkerAvgLabel[channel]->setVisible(visible);
+        if (!visible) {
+            measurementMarker1Label[channel]->setText(QString());
+            measurementMarker2Label[channel]->setText(QString());
+            measurementMarkerAvgLabel[channel]->setText(QString());
+        }
+    }
 }
 
-static QString markerToString(DsoSettingsScope *scope, unsigned index) {
-    double value = (DIVS_TIME * (0.5 - scope->trigger.position) + scope->getMarker(index)) * scope->horizontal.timebase;
-    int precision = 3 - (int)floor(log10(fabs(value)));
 
-    if (scope->horizontal.timebase < 1e-9)
-        return QApplication::tr("%L1 ps").arg(value / 1e-12, 0, 'f', qBound(0, precision - 12, 3));
-    else if (scope->horizontal.timebase < 1e-6)
-        return QApplication::tr("%L1 ns").arg(value / 1e-9, 0, 'f', qBound(0, precision - 9, 3));
-    else if (scope->horizontal.timebase < 1e-3)
-        return QApplication::tr("%L1 µs").arg(value / 1e-6, 0, 'f', qBound(0, precision - 6, 3));
-    else if (scope->horizontal.timebase < 1)
-        return QApplication::tr("%L1 ms").arg(value / 1e-3, 0, 'f', qBound(0, precision - 3, 3));
-    else
-        return QApplication::tr("%L1 s").arg(value, 0, 'f', qBound(0, precision, 3));
-}
 
 /// \brief Update the label about the marker measurements
 void DsoWidget::updateMarkerDetails() {
@@ -391,19 +340,23 @@ void DsoWidget::updateMarkerDetails() {
     double time = divs * scope->horizontal.timebase;
     double freq = divs * scope->horizontal.frequencybase;
 
-    QString prefix(tr("Markers"));
     if (view->zoom) {
-        prefix = tr("Zoom x%L1").arg(DIVS_TIME / divs, -1, 'g', 3);
-        markerTimebaseLabel->setText(valueToString(time / DIVS_TIME, UNIT_SECONDS, 3) + tr("/div"));
-        markerFrequencybaseLabel->setText(
-            valueToString(divs * scope->horizontal.frequencybase / DIVS_TIME, UNIT_HERTZ, 4) + tr("/div"));
+        // Zoom info now only in sidebar
     }
-    markerInfoLabel->setText(prefix.append(":  %1  %2").arg(markerToString(scope, 0)).arg(markerToString(scope, 1)));
-    markerTimeLabel->setText(valueToString(time, UNIT_SECONDS, 4));
-    markerFrequencyLabel->setText(valueToString(1.0 / time, UNIT_HERTZ, 4));
+
+
 
     int index = 0;
-    cursorDataGrid->updateInfo(index++, true, QString(), valueToString(time, UNIT_SECONDS, 4), valueToString(freq, UNIT_HERTZ, 4));
+    // Horizontal time markers (index 0): show absolute marker positions
+    double markerTime0 = (scope->horizontal.cursor.pos[0].x() + DIVS_TIME/2) * scope->horizontal.timebase;
+    double markerTime1 = (scope->horizontal.cursor.pos[1].x() + DIVS_TIME/2) * scope->horizontal.timebase;
+    double markerFreq0 = (scope->horizontal.cursor.pos[0].x() + DIVS_TIME/2) * scope->horizontal.frequencybase;
+    double markerFreq1 = (scope->horizontal.cursor.pos[1].x() + DIVS_TIME/2) * scope->horizontal.frequencybase;
+    cursorDataGrid->updateInfo(index++, true, QString(),
+        valueToString(time, UNIT_SECONDS, 4), valueToString(freq, UNIT_HERTZ, 4),
+        QString(tr("%1 - %2")).arg(valueToString(markerTime0, UNIT_SECONDS, 4)).arg(valueToString(markerTime1, UNIT_SECONDS, 4)),
+        QString(tr("%1 - %2")).arg(valueToString(markerFreq0, UNIT_HERTZ, 4)).arg(valueToString(markerFreq1, UNIT_HERTZ, 4))
+    );
 
     for (ChannelID channel = 0; channel < scope->voltage.size(); ++channel) {
         if (scope->voltage[channel].used) {
@@ -412,7 +365,10 @@ void DsoWidget::updateMarkerDetails() {
             cursorDataGrid->updateInfo(index, true,
                 scope->voltage[channel].cursor.shape != DsoSettingsScopeCursor::NONE ? tr("ON") : tr("OFF"),
                 valueToString(fabs(p1.x() - p0.x()) * scope->horizontal.timebase, UNIT_SECONDS, 4),
-                valueToString(fabs(p1.y() - p0.y()) * scope->gain(channel), UNIT_VOLTS, 4));
+                valueToString(fabs(p1.y() - p0.y()) * scope->gain(channel), UNIT_VOLTS, 4),
+                QString(tr("%1 - %2")).arg(valueToString((p0.x() + DIVS_TIME/2) * scope->horizontal.timebase, UNIT_SECONDS, 4)).arg(valueToString((p1.x() + DIVS_TIME/2) * scope->horizontal.timebase, UNIT_SECONDS, 4)),
+                QString(tr("%1 - %2")).arg(valueToString((p0.y() - scope->voltage[channel].offset) * scope->gain(channel), UNIT_VOLTS, 4)).arg(valueToString((p1.y() - scope->voltage[channel].offset) * scope->gain(channel), UNIT_VOLTS, 4))
+            );  // close updateInfo call
         } else {
             cursorDataGrid->updateInfo(index, false);
         }
@@ -425,69 +381,225 @@ void DsoWidget::updateMarkerDetails() {
             cursorDataGrid->updateInfo(index, true,
                 scope->spectrum[channel].cursor.shape != DsoSettingsScopeCursor::NONE ? tr("ON") : tr("OFF"),
                 valueToString(fabs(p1.x() - p0.x()) * scope->horizontal.frequencybase, UNIT_HERTZ, 4),
-                valueToString(fabs(p1.y() - p0.y()) * scope->spectrum[channel].magnitude, UNIT_DECIBEL, 4));
+                valueToString(fabs(p1.y() - p0.y()) * scope->spectrum[channel].magnitude, UNIT_DECIBEL, 4),
+                QString(tr("%1 - %2")).arg(valueToString((p0.x() + DIVS_TIME/2) * scope->horizontal.frequencybase, UNIT_HERTZ, 4)).arg(valueToString((p1.x() + DIVS_TIME/2) * scope->horizontal.frequencybase, UNIT_HERTZ, 4)),
+                QString(tr("%1 - %2")).arg(valueToString((p0.y() - scope->spectrum[channel].offset) * scope->spectrum[channel].magnitude, UNIT_DECIBEL, 4)).arg(valueToString((p1.y() - scope->spectrum[channel].offset) * scope->spectrum[channel].magnitude, UNIT_DECIBEL, 4))
+            );  // close updateInfo call
         } else {
             cursorDataGrid->updateInfo(index, false);
         }
         ++index;
     }
+
+    // Update marker voltage values in measurement table
+    // Determine which cursor is active (0 = horizontal time markers, 1+ = per-channel)
+    unsigned activeCursor = 0; // Default to horizontal time markers
+    // Check if a per-channel cursor is active and ON
+    for (ChannelID channel = 0; channel < scope->voltage.size(); ++channel) {
+        if (scope->voltage[channel].used && scope->voltage[channel].cursor.shape != DsoSettingsScopeCursor::NONE) {
+            activeCursor = channel + 1;
+            break;
+        }
+    }
+    for (ChannelID channel = 0; channel < scope->spectrum.size(); ++channel) {
+        if (scope->spectrum[channel].used && scope->spectrum[channel].cursor.shape != DsoSettingsScopeCursor::NONE) {
+            activeCursor = scope->voltage.size() + channel + 1;
+            break;
+        }
+    }
+
+    for (ChannelID channel = 0; channel < scope->voltage.size(); ++channel) {
+        if (!scope->voltage[channel].used || channel >= measurementMarker1Label.size()) {
+            measurementMarker1Label[channel]->setText(QString());
+            measurementMarker2Label[channel]->setText(QString());
+            continue;
+        }
+
+        double voltage1 = 0.0, voltage2 = 0.0;
+        bool valid = false;
+
+        if (activeCursor == 0 || activeCursor != channel + 1) {
+            // Horizontal time markers active, or another channel's cursor - interpolate from waveform
+            // at the horizontal marker positions
+            if (currentData && currentData->data(channel)) {
+                const auto& samples = currentData->data(channel)->voltage.sample;
+                const double interval = currentData->data(channel)->voltage.interval;
+                if (!samples.empty() && interval > 0) {
+                    const QPointF& m0 = scope->horizontal.cursor.pos[0];
+                    const QPointF& m1 = scope->horizontal.cursor.pos[1];
+                    
+                    // Convert marker X position (in divs) to time, then to sample index
+                    double time0 = (m0.x() + DIVS_TIME / 2) * scope->horizontal.timebase;
+                    double time1 = (m1.x() + DIVS_TIME / 2) * scope->horizontal.timebase;
+                    
+                    double idx0 = time0 / interval;
+                    double idx1 = time1 / interval;
+                    
+                    if (idx0 >= 0 && idx0 < samples.size() - 1) {
+                        size_t i0 = (size_t)idx0;
+                        double frac0 = idx0 - i0;
+                        voltage1 = samples[i0] + frac0 * (samples[i0 + 1] - samples[i0]);
+                        valid = true;
+                    }
+                    if (idx1 >= 0 && idx1 < samples.size() - 1) {
+                        size_t i1 = (size_t)idx1;
+                        double frac1 = idx1 - i1;
+                        voltage2 = samples[i1] + frac1 * (samples[i1 + 1] - samples[i1]);
+                        valid = true;
+                    }
+                }
+            }
+        }
+        
+        if (activeCursor == channel + 1) {
+            // This channel's own cursor is active - use its Y positions (overrides interpolation)
+            QPointF p0 = scope->voltage[channel].cursor.pos[0];
+            QPointF p1 = scope->voltage[channel].cursor.pos[1];
+            voltage1 = (p0.y() - scope->voltage[channel].offset) * scope->gain(channel);
+            voltage2 = (p1.y() - scope->voltage[channel].offset) * scope->gain(channel);
+            valid = true;
+        }
+
+        if (valid) {
+            measurementMarker1Label[channel]->setText(valueToString(voltage1, UNIT_VOLTS, 3));
+            measurementMarker2Label[channel]->setText(valueToString(voltage2, UNIT_VOLTS, 3));
+        } else {
+            measurementMarker1Label[channel]->setText(QString());
+            measurementMarker2Label[channel]->setText(QString());
+        }
+    }
+
+    // Update average (mean) and RMS between markers (only for horizontal time markers with data)
+    for (ChannelID channel = 0; channel < scope->voltage.size(); ++channel) {
+        if (!scope->voltage[channel].used || channel >= measurementMarkerAvgLabel.size()) {
+            measurementMarkerAvgLabel[channel]->setText(QString());
+            continue;
+        }
+
+        double mean = 0.0;
+        bool valid = false;
+
+        // Calculate average between horizontal time markers (marker 0) when waveform data available
+        if (currentData && currentData->data(channel)) {
+            const auto& samples = currentData->data(channel)->voltage.sample;
+            const double interval = currentData->data(channel)->voltage.interval;
+            if (!samples.empty() && interval > 0) {
+                const QPointF& m0 = scope->horizontal.cursor.pos[0];
+                const QPointF& m1 = scope->horizontal.cursor.pos[1];
+                
+                double time0 = (m0.x() + DIVS_TIME / 2) * scope->horizontal.timebase;
+                double time1 = (m1.x() + DIVS_TIME / 2) * scope->horizontal.timebase;
+                
+                double idx0 = time0 / interval;
+                double idx1 = time1 / interval;
+                
+                size_t start = (size_t)std::max(0.0, std::floor(std::min(idx0, idx1)));
+                size_t end = (size_t)std::min(samples.size() - 1.0, std::ceil(std::max(idx0, idx1)));
+                
+                if (start < end && end < samples.size()) {
+                    double sum = 0.0;
+                    size_t count = 0;
+                    for (size_t i = start; i <= end; ++i) {
+                        sum += samples[i];
+                        count++;
+                    }
+                    if (count > 0) {
+                        mean = sum / count;          // signed mean (can be negative)
+                        valid = true;
+                    }
+                }
+            }
+        }
+
+        if (valid) {
+            // Show signed mean (Avg) with sign, tooltip mentions both
+            measurementMarkerAvgLabel[channel]->setText(valueToString(mean, UNIT_VOLTS, 4));
+        } else {
+            measurementMarkerAvgLabel[channel]->setText(QString());
+        }
+    }
 }
 
-/// \brief Update the label about the trigger settings
+/// \brief Update the label about the spectrum settings
 void DsoWidget::updateSpectrumDetails(ChannelID channel) {
     setMeasurementVisible(channel);
-
-    if (scope->spectrum[channel].used)
-        measurementMagnitudeLabel[channel]->setText(valueToString(scope->spectrum[channel].magnitude, UNIT_DECIBEL, 3) +
-                                                    tr("/div"));
-    else
-        measurementMagnitudeLabel[channel]->setText(QString());
+    updateChannelInfoLabel(channel);
 }
 
-/// \brief Update the label about the trigger settings
+/// \brief Update the trigger info in the trigger source channel's label
 void DsoWidget::updateTriggerDetails() {
-    // Update the trigger details
-    QPalette tablePalette = palette();
-    tablePalette.setColor(QPalette::WindowText, view->screen.voltage[scope->trigger.source]);
-    settingsTriggerLabel->setPalette(tablePalette);
-    QString levelString = valueToString(scope->voltage[scope->trigger.source].trigger, UNIT_VOLTS, 3);
-    QString pretriggerString = tr("%L1%").arg((int)(scope->trigger.position * 100 + 0.5));
-    settingsTriggerLabel->setText(tr("%1  %2  %3  %4")
-                                      .arg(scope->voltage[scope->trigger.source].name,
-                                           Dso::slopeString(scope->trigger.slope), levelString, pretriggerString));
-
+    // Update the trigger source channel's info label
+    if (scope->trigger.source < scope->voltage.size()) {
+        updateChannelInfoLabel(scope->trigger.source);
+    }
     /// \todo This won't work for special trigger sources
 }
 
-/// \brief Update the label about the trigger settings
+/// \brief Update the label about the voltage settings
 void DsoWidget::updateVoltageDetails(ChannelID channel) {
     if (channel >= scope->voltage.size()) return;
 
     setMeasurementVisible(channel);
+    updateChannelInfoLabel(channel);
+}
 
-    if (scope->voltage[channel].used)
-        measurementGainLabel[channel]->setText(valueToString(scope->gain(channel), UNIT_VOLTS, 3) + tr("/div"));
-    else
-        measurementGainLabel[channel]->setText(QString());
+/// \brief Update the combined channel info label (name + mode + range + trigger info + spectrum span)
+void DsoWidget::updateChannelInfoLabel(ChannelID channel) {
+    if (channel >= scope->voltage.size()) return;
+
+    QStringList parts;
+    
+    // Channel name
+    parts.append(scope->voltage[channel].name);
+    
+    // Coupling mode (DC/AC) for hardware channels, Math mode for math channels
+    if ((unsigned)channel < spec->channels) {
+        parts.append(Dso::couplingString(scope->coupling(channel, spec)));
+    } else {
+        // Math channel - check the mode from couplingOrMathIndex
+        Dso::MathMode mode = Dso::getMathMode(scope->voltage[channel]);
+        parts.append(Dso::mathModeString(mode));
+    }
+    
+    // Voltage range
+    if (scope->voltage[channel].used) {
+        double halfScale = scope->gain(channel) * DIVS_VOLTAGE / 2;
+        parts.append(tr("±%1").arg(valueToString(halfScale, UNIT_VOLTS, 3)));
+    }
+    
+    // Trigger info (for trigger source channel)
+    if ((unsigned)channel == scope->trigger.source) {
+        QString levelString = valueToString(scope->voltage[scope->trigger.source].trigger, UNIT_VOLTS, 3);
+        QString pretriggerString = tr("%L1%").arg((int)(scope->trigger.position * 100 + 0.5));
+        parts.append(tr("%1 %2 %3").arg(Dso::slopeString(scope->trigger.slope), levelString, pretriggerString));
+    }
+    
+    // Spectrum span
+    if (scope->spectrum[channel].used) {
+        double halfSpan = scope->spectrum[channel].magnitude * DIVS_VOLTAGE / 2;
+        parts.append(tr("+%1").arg(valueToString(halfSpan, UNIT_DECIBEL, 0)));
+    }
+    
+    measurementNameLabel[channel]->setText(parts.join("  "));
 }
 
 /// \brief Handles frequencybaseChanged signal from the horizontal dock.
 /// \param frequencybase The frequencybase used for displaying the trace.
 void DsoWidget::updateFrequencybase(double frequencybase) {
-    settingsFrequencybaseLabel->setText(valueToString(frequencybase, UNIT_HERTZ, 4) + tr("/div"));
+    // Top status line removed - frequencybase shown in sidebar
+    updateMarkerDetails();
 }
 
 /// \brief Updates the samplerate field after changing the samplerate.
 /// \param samplerate The samplerate set in the oscilloscope.
 void DsoWidget::updateSamplerate(double samplerate) {
-    settingsSamplerateLabel->setText(valueToString(samplerate, UNIT_SAMPLES, 4) + tr("/s"));
+    // Top status line removed - samplerate shown in sidebar
 }
 
 /// \brief Handles timebaseChanged signal from the horizontal dock.
 /// \param timebase The timebase used for displaying the trace.
 void DsoWidget::updateTimebase(double timebase) {
-    settingsTimebaseLabel->setText(valueToString(timebase, UNIT_SECONDS, 4) + tr("/div"));
-
+    // Top status line removed - timebase shown in sidebar
     updateMarkerDetails();
 }
 
@@ -508,6 +620,8 @@ void DsoWidget::updateSpectrumUsed(ChannelID channel, bool used) {
 
     updateSpectrumDetails(channel);
     updateMarkerDetails();
+    mainScope->update();
+    zoomScope->update();
 }
 
 /// \brief Handles modeChanged signal from the trigger dock.
@@ -543,13 +657,12 @@ void DsoWidget::updateTriggerSource() {
 void DsoWidget::updateVoltageCoupling(ChannelID channel) {
     if (channel >= (unsigned int)scope->voltage.size()) return;
 
-    measurementMiscLabel[channel]->setText(Dso::couplingString(scope->coupling(channel, spec)));
+    updateChannelInfoLabel(channel);
 }
 
 /// \brief Handles modeChanged signal from the voltage dock.
 void DsoWidget::updateMathMode() {
-    measurementMiscLabel[spec->channels]->setText(
-        Dso::mathModeString(Dso::getMathMode(scope->voltage[spec->channels])));
+    updateChannelInfoLabel(spec->channels);
 }
 
 /// \brief Handles gainChanged signal from the voltage dock.
@@ -563,6 +676,7 @@ void DsoWidget::updateVoltageGain(ChannelID channel) {
     }
 
     updateVoltageDetails(channel);
+    updateMarkerDetails();
 }
 
 /// \brief Handles usedChanged signal from the voltage dock.
@@ -582,11 +696,13 @@ void DsoWidget::updateVoltageUsed(ChannelID channel, bool used) {
     setMeasurementVisible(channel);
     updateVoltageDetails(channel);
     updateMarkerDetails();
+    mainScope->update();
+    zoomScope->update();
 }
 
 /// \brief Change the record length.
 void DsoWidget::updateRecordLength(unsigned long size) {
-    settingsRecordLengthLabel->setText(valueToString(size, UNIT_SAMPLES, 4));
+    // Top status line removed - record length shown in sidebar
 }
 
 /// \brief Show/hide the zoom view.
@@ -604,28 +720,20 @@ void DsoWidget::updateZoom(bool enabled) {
         zoomSliders.triggerLevelSlider->hide();
     }
 
-    // Show time-/frequencybase and zoom factor if the magnified scope is shown
-    markerLayout->setStretch(3, enabled ? 1 : 0);
-    markerTimebaseLabel->setVisible(enabled);
-    markerLayout->setStretch(4, enabled ? 1 : 0);
-    markerFrequencybaseLabel->setVisible(enabled);
     updateMarkerDetails();
 
-    repaint();
+    mainScope->update();
+    zoomScope->update();
 }
 
 /// \brief Prints analyzed data.
 void DsoWidget::showNew(std::shared_ptr<PPresult> data) {
+    currentData = data; // Store for marker voltage interpolation
+
     mainScope->showData(data);
     zoomScope->showData(data);
 
-    if (spec->isSoftwareTriggerDevice) {
-        QPalette triggerLabelPalette = palette();
-        triggerLabelPalette.setColor(QPalette::WindowText, Qt::black);
-        triggerLabelPalette.setColor(QPalette::Background, data->softwareTriggerTriggered ? Qt::green : Qt::red);
-        swTriggerStatus->setPalette(triggerLabelPalette);
-        swTriggerStatus->setVisible(true);
-    }
+    // Top status line removed - software trigger status no longer displayed separately
 
     updateRecordLength(data.get()->sampleCount());
 
@@ -639,6 +747,8 @@ void DsoWidget::showNew(std::shared_ptr<PPresult> data) {
                 valueToString(data.get()->data(channel)->frequency, UNIT_HERTZ, 5));
         }
     }
+
+    updateMarkerDetails();
 }
 
 void DsoWidget::showEvent(QShowEvent *event) {
@@ -681,6 +791,7 @@ void DsoWidget::updateOffset(ChannelID channel, double value) {
     }
 
     emit offsetChanged(channel, value);
+    updateMarkerDetails();
 }
 
 /// \brief Translate horizontal position (0..1) from main view to zoom view.

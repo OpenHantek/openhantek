@@ -181,7 +181,7 @@ int main(int argc, char *argv[]) {
 
     //////// Create main window ////////
     iconFont->initFontAwesome();
-    MainWindow openHantekMainWindow(&dsoControl, &settings, &exportRegistry);
+    MainWindow openHantekMainWindow(&dsoControl, &settings, &exportRegistry, &postProcessing);
     QObject::connect(&postProcessing, &PostProcessing::processingFinished, &openHantekMainWindow,
                      &MainWindow::showNewData);
     QObject::connect(&exportRegistry, &ExporterRegistry::exporterProgressChanged, &openHantekMainWindow,

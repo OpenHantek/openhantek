@@ -26,11 +26,11 @@ void HantekDsoControl::enableSampling(bool enabled) {
     sampling = enabled;
 
     // Emit signals for initial settings
-    //    emit availableRecordLengthsChanged(controlsettings.samplerate.limits->recordLengths);
-    //    updateSamplerateLimits();
-    //    emit recordLengthChanged(getRecordLength());
-    //    if (!isRollMode()) emit recordTimeChanged((double)getRecordLength() / controlsettings.samplerate.current);
-    //    emit samplerateChanged(controlsettings.samplerate.current);
+    emit availableRecordLengthsChanged(controlsettings.samplerate.limits->recordLengths);
+    updateSamplerateLimits();
+    emit recordLengthChanged(getRecordLength());
+    if (!isRollMode()) emit recordTimeChanged((double)getRecordLength() / controlsettings.samplerate.current);
+    emit samplerateChanged(controlsettings.samplerate.current);
 
     emit samplingStatusChanged(enabled);
 }
@@ -207,9 +207,9 @@ std::vector<unsigned char> HantekDsoControl::getSamples(unsigned &previousSample
     }
     data.resize((size_t)errorcode);
 
-    static unsigned id = 0;
-    ++id;
-    timestampDebug(QString("Received packet %1").arg(id));
+    // static unsigned id = 0;
+    // ++id;
+    // timestampDebug(QString("Received packet %1").arg(id));
 
     return data;
 }
@@ -1017,7 +1017,7 @@ Dso::ErrorCode HantekDsoControl::setPretriggerPosition(double position) {
 Dso::ErrorCode HantekDsoControl::stringCommand(const QString &commandString) {
     if (!device->isConnected()) return Dso::ErrorCode::CONNECTION;
 
-    QStringList commandParts = commandString.split(' ', QString::SkipEmptyParts);
+    QStringList commandParts = commandString.split(' ', Qt::SkipEmptyParts);
 
     if (commandParts.count() < 1) return Dso::ErrorCode::PARAMETER;
     if (commandParts[0] != "send") return Dso::ErrorCode::UNSUPPORTED;
@@ -1102,6 +1102,14 @@ void HantekDsoControl::run() {
                 controlCommand->pending = false;
         }
         controlCommand = controlCommand->next;
+    }
+
+    // While paused, no new samples are fetched or emitted. Skip the capture
+    // state machine entirely (it would still poll the device for its state)
+    // and keep a slow idle tick so pending settings and a resume still work.
+    if (!this->sampling) {
+        QTimer::singleShot(100, this, &HantekDsoControl::run);
+        return;
     }
 
     // State machine for the device communication

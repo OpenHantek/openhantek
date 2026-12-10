@@ -21,13 +21,18 @@
 #include "settings.h"
 
 #include <QFileDialog>
+#include <QTimer>
 #include <QLineEdit>
 #include <QMessageBox>
 
 MainWindow::MainWindow(HantekDsoControl *dsoControl, DsoSettings *settings, ExporterRegistry *exporterRegistry,
-                       QWidget *parent)
-    : QMainWindow(parent), ui(new Ui::MainWindow), mSettings(settings), exporterRegistry(exporterRegistry) {
+                       PostProcessing *postProcessing, QWidget *parent)
+    : QMainWindow(parent), ui(new Ui::MainWindow), mSettings(settings), exporterRegistry(exporterRegistry),
+      dsoControl(dsoControl), postProcessing(postProcessing), reprocessTimer(new QTimer(this)) {
     ui->setupUi(this);
+    reprocessTimer->setSingleShot(true);
+    reprocessTimer->setInterval(0);
+    connect(reprocessTimer, &QTimer::timeout, this, &MainWindow::reprocessLastSamples);
     ui->actionSave->setIcon(iconFont->icon(fa::save));
     ui->actionAbout->setIcon(iconFont->icon(fa::questioncircle));
     ui->actionOpen->setIcon(iconFont->icon(fa::folderopen));
@@ -40,6 +45,15 @@ MainWindow::MainWindow(HantekDsoControl *dsoControl, DsoSettings *settings, Expo
     ui->actionDigital_phosphor->setIcon(QIcon(":/images/digitalphosphor.svg"));
     ui->actionZoom->setIcon(iconFont->icon(fa::crop));
     ui->actionCursors->setIcon(iconFont->icon(fa::crosshairs));
+
+    ui->actionManualCommand->setToolTip(tr("Send raw USB commands to the device.\n"
+                                           "Syntax: send bulk|control &lt;code&gt; &lt;hex_data&gt;\n"
+                                           "Example: send bulk 01 00 01 00 00 00 00 00 00 00 00 00\n"
+                                           "Example: send control b5 00 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n"
+                                           "Bulk codes: 00=SETFILTER, 01=SETTRIGGERANDSAMPLERATE, 02=FORCETRIGGER, 03=STARTSAMPLING, 04=ENABLETRIGGER, 05=GETDATA, 06=GETCAPTURESTATE, 07=SETGAIN, 08=SETLOGICALDATA, 09=GETLOGICALDATA, 0a=AUNKNOWN, 0b=BSETCHANNELS, 0c=CSETTRIGGERORSAMPLERATE, 0d=DSETBUFFER, 0e=ESETTRIGGERORSAMPLERATE, 0f=FSETBUFFER\n"
+                                           "Control codes: a2=CONTROL_VALUE, b2=CONTROL_GETSPEED, b3=CONTROL_BEGINCOMMAND, b4=CONTROL_SETOFFSET, b5=CONTROL_SETRELAYS, e0=CONTROL_SETVOLTDIV_CH1, e1=CONTROL_SETVOLTDIV_CH2, e2=CONTROL_SETTIMEDIV, e3=CONTROL_ACQUIRE_HARD_DATA\n"
+                                           "See bulkcode.h and controlcode.h for full reference."));
+    ui->actionManualCommand->setStatusTip(tr("Send raw USB commands: 'send bulk|control &lt;code&gt; &lt;data&gt;'"));
 
     // Window title
     setWindowIcon(QIcon(":openhantek.png"));
@@ -93,9 +107,15 @@ MainWindow::MainWindow(HantekDsoControl *dsoControl, DsoSettings *settings, Expo
     // Command field inside the status bar
     QLineEdit *commandEdit = new QLineEdit(this);
     commandEdit->hide();
+    commandEdit->setToolTip(tr("Send raw USB commands to the device.\n"
+                               "Syntax: send bulk|control &lt;code&gt; &lt;hex_data&gt;\n"
+                               "Example: send bulk 01 00 01 00 00 00 00 00 00 00 00 00\n"
+                               "Example: send control b5 00 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n"
+                               "Bulk codes: 00=SETFILTER, 01=SETTRIGGERANDSAMPLERATE, 02=FORCETRIGGER, 03=STARTSAMPLING, 04=ENABLETRIGGER, 05=GETDATA, 06=GETCAPTURESTATE, 07=SETGAIN, 08=SETLOGICALDATA, 09=GETLOGICALDATA, 0a=AUNKNOWN, 0b=BSETCHANNELS, 0c=CSETTRIGGERORSAMPLERATE, 0d=DSETBUFFER, 0e=ESETTRIGGERORSAMPLERATE, 0f=FSETBUFFER\n"
+                               "Control codes: a2=CONTROL_VALUE, b2=CONTROL_GETSPEED, b3=CONTROL_BEGINCOMMAND, b4=CONTROL_SETOFFSET, b5=CONTROL_SETRELAYS, e0=CONTROL_SETVOLTDIV_CH1, e1=CONTROL_SETVOLTDIV_CH2, e2=CONTROL_SETTIMEDIV, e3=CONTROL_ACQUIRE_HARD_DATA\n"
+                               "See bulkcode.h and controlcode.h for full reference."));
 
-    statusBar()->addPermanentWidget(commandEdit, 1);
-
+    // Connect Manual Command
     connect(ui->actionManualCommand, &QAction::toggled, [this, commandEdit](bool checked) {
         commandEdit->setVisible(checked);
         if (checked) commandEdit->setFocus();
@@ -105,11 +125,11 @@ MainWindow::MainWindow(HantekDsoControl *dsoControl, DsoSettings *settings, Expo
         Dso::ErrorCode errorCode = dsoControl->stringCommand(commandEdit->text());
         commandEdit->clear();
         this->ui->actionManualCommand->setChecked(false);
-        if (errorCode != Dso::ErrorCode::NONE) statusBar()->showMessage(tr("Invalid command"), 3000);
+        if (errorCode != Dso::ErrorCode::NONE) commandEdit->setToolTip(tr("Invalid command"));
     });
 
-    // Connect general signals
-    connect(dsoControl, &HantekDsoControl::statusMessage, statusBar(), &QStatusBar::showMessage);
+    // Hide status bar - use tooltips instead
+    statusBar()->hide();
 
     // Connect signals to DSO controller and widget
     connect(horizontalDock, &HorizontalDock::samplerateChanged, [dsoControl, this]() {
@@ -185,9 +205,11 @@ MainWindow::MainWindow(HantekDsoControl *dsoControl, DsoSettings *settings, Expo
     });
     connect(voltageDock, &VoltageDock::gainChanged, dsoWidget, &DsoWidget::updateVoltageGain);
     connect(dsoWidget, &DsoWidget::offsetChanged, [this, dsoControl, spec](ChannelID channel) {
+        requestReprocess();
         if (channel >= spec->channels) return;
         dsoControl->setOffset(channel, (mSettings->scope.voltage[channel].offset / DIVS_VOLTAGE) + 0.5);
     });
+    connect(dsoWidget, &DsoWidget::triggerPositionChanged, this, [this](double) { requestReprocess(); });
 
     connect(voltageDock, &VoltageDock::usedChanged, dsoWidget, &DsoWidget::updateVoltageUsed);
     connect(spectrumDock, &SpectrumDock::usedChanged, dsoWidget, &DsoWidget::updateSpectrumUsed);
@@ -205,6 +227,11 @@ MainWindow::MainWindow(HantekDsoControl *dsoControl, DsoSettings *settings, Expo
         }
         this->ui->actionSampling->setChecked(enabled);
     });
+
+    // Keep the paused display in sync with settings that affect the generated graph vertices.
+    connect(spectrumDock, &SpectrumDock::usedChanged, this, [this](ChannelID, bool) { requestReprocess(); });
+    connect(spectrumDock, &SpectrumDock::magnitudeChanged, this, [this](ChannelID, double) { requestReprocess(); });
+    connect(voltageDock, &VoltageDock::usedChanged, this, [this](ChannelID, bool) { requestReprocess(); });
     connect(this->ui->actionSampling, &QAction::triggered, dsoControl, &HantekDsoControl::enableSampling);
     this->ui->actionSampling->setChecked(dsoControl->isSampling());
 
@@ -305,13 +332,38 @@ MainWindow::MainWindow(HantekDsoControl *dsoControl, DsoSettings *settings, Expo
 
 MainWindow::~MainWindow() { delete ui; }
 
-void MainWindow::showNewData(std::shared_ptr<PPresult> data) { dsoWidget->showNew(data); }
+void MainWindow::showNewData(std::shared_ptr<PPresult> data) {
+    lastDataTime.restart();
+    dsoWidget->showNew(data);
+}
 
 void MainWindow::exporterStatusChanged(const QString &exporterName, const QString &status) {
     ui->statusbar->showMessage(tr("%1: %2").arg(exporterName).arg(status));
 }
 
 void MainWindow::exporterProgressChanged() { exporterRegistry->checkForWaitingExporters(); }
+
+void MainWindow::requestReprocess() {
+    // While acquisition is paused or stuck waiting for a trigger, no new samples
+    // are arriving, but settings that shape the graphs can still change.
+    if (!dsoControl->isSampling() || !lastDataTime.isValid() || lastDataTime.elapsed() > 500)
+        reprocessTimer->start();
+}
+
+void MainWindow::reprocessLastSamples() {
+    if (dsoControl->isSampling() && lastDataTime.isValid() && lastDataTime.elapsed() <= 500) return;
+
+    // Graph vertices are generated during post-processing with the current scope
+    // settings baked in, so re-run the pipeline on the last captured samples.
+    const DSOsamples &lastSamples = dsoControl->getLastSamples();
+    {
+        QReadLocker locker(&lastSamples.lock);
+        if (lastSamples.data.empty() || lastSamples.data[0].empty()) return;
+    }
+    // PostProcessing lives in its own thread; invoke its slot there.
+    QMetaObject::invokeMethod(postProcessing, "redisplay", Qt::QueuedConnection,
+                              Q_ARG(const DSOsamples *, &lastSamples));
+}
 
 /// \brief Save the settings before exiting.
 /// \param event The close event that should be handled.
