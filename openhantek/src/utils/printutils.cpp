@@ -199,7 +199,7 @@ double stringToValue(const QString &text, Unit unit, bool *ok) {
 QString hexDump(unsigned char *data, unsigned int length) {
     QString dumpString, byteString;
 
-    for (unsigned int index = 0; index < length; ++index) dumpString.append(byteString.sprintf(" %02x", data[index]));
+    for (unsigned int index = 0; index < length; ++index) dumpString.append(QString(" %02x").arg(data[index], 2, 16, QChar('0')));
 
     return dumpString;
 }

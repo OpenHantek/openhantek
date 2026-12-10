@@ -15,6 +15,7 @@
 #include "settings.h"
 #include "sispinbox.h"
 #include "utils/printutils.h"
+#include "viewconstants.h"
 
 template<typename... Args> struct SELECT {
     template<typename C, typename R>
@@ -34,8 +35,10 @@ VoltageDock::VoltageDock(DsoSettingsScope *scope, const Dso::ControlSpecificatio
         modeStrings.append(Dso::mathModeString(e));
     }
 
-    for (double gainStep: scope->gainSteps)
-        gainStrings << valueToString(gainStep, UNIT_VOLTS, 0);
+    for (double gainStep: scope->gainSteps) {
+        double halfScale = gainStep * DIVS_VOLTAGE / 2;
+        gainStrings << tr("±%1").arg(valueToString(halfScale, UNIT_VOLTS, 0));
+    }
 
     dockLayout = new QGridLayout();
     dockLayout->setColumnMinimumWidth(0, 64);

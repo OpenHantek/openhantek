@@ -353,6 +353,9 @@ void GlScope::updateCursor(unsigned index) {
     makeCurrent();
     m_marker.bind();
     m_marker.write(0, vaMarker.data(), vaMarker.size() * sizeof(Vertices));
+    
+    // Trigger repaint to show updated markers immediately
+    update();
 }
 
 void GlScope::paintGL() {

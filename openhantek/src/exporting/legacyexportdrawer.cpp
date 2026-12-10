@@ -85,16 +85,16 @@ bool LegacyExportDrawer::exportSamples(const PPresult *result, QPaintDevice* pai
                         QRectF(lineHeight * 4, top, lineHeight * 2, lineHeight),
                         Dso::mathModeString(Dso::getMathMode(settings->scope.voltage[channel])));
 
-                // Print voltage gain
+                // Print voltage full scale
+                double halfScale = settings->scope.gain(channel) * DIVS_VOLTAGE / 2;
                 painter.drawText(QRectF(lineHeight * 6, top, stretchBase * 2, lineHeight),
-                                 valueToString(settings->scope.gain(channel), UNIT_VOLTS, 0) + tr("/div"),
+                                 tr("±%1").arg(valueToString(halfScale, UNIT_VOLTS, 0)),
                                  QTextOption(Qt::AlignRight));
                 // Print spectrum magnitude
                 if (settings->scope.spectrum[channel].used) {
                     painter.setPen(colorValues->spectrum[channel]);
                     painter.drawText(QRectF(lineHeight * 6 + stretchBase * 2, top, stretchBase * 2, lineHeight),
-                                     valueToString(settings->scope.spectrum[channel].magnitude, UNIT_DECIBEL, 0) +
-                                         tr("/div"),
+                                     tr("+%1").arg(valueToString(settings->scope.spectrum[channel].magnitude * DIVS_VOLTAGE / 2, UNIT_DECIBEL, 0)),
                                      QTextOption(Qt::AlignRight));
                 }
 
@@ -154,7 +154,7 @@ bool LegacyExportDrawer::exportSamples(const PPresult *result, QPaintDevice* pai
         }
 
         // Set DIVS_TIME x DIVS_VOLTAGE matrix for oscillograph
-        painter.setMatrix(QMatrix((paintDevice->width() - 1) / DIVS_TIME, 0, 0, -(scopeHeight - 1) / DIVS_VOLTAGE,
+        painter.setTransform(QTransform((paintDevice->width() - 1) / DIVS_TIME, 0, 0, -(scopeHeight - 1) / DIVS_VOLTAGE,
                                   (double)(paintDevice->width() - 1) / 2, (scopeHeight - 1) / 2 + lineHeight * 1.5),
                           false);
 
@@ -246,7 +246,7 @@ bool LegacyExportDrawer::exportSamples(const PPresult *result, QPaintDevice* pai
 
             // Set DIVS_TIME / zoomFactor x DIVS_VOLTAGE matrix for zoomed
             // oscillograph
-            painter.setMatrix(QMatrix((paintDevice->width() - 1) / DIVS_TIME * zoomFactor, 0, 0,
+            painter.setTransform(QTransform((paintDevice->width() - 1) / DIVS_TIME * zoomFactor, 0, 0,
                                       -(scopeHeight - 1) / DIVS_VOLTAGE,
                                       (double)(paintDevice->width() - 1) / 2 -
                                           zoomOffset * zoomFactor * (paintDevice->width() - 1) / DIVS_TIME,
@@ -267,7 +267,7 @@ void LegacyExportDrawer::drawGrids(QPainter &painter, const DsoSettingsColorValu
     painter.setRenderHint(QPainter::Antialiasing, false);
     for (int zoomed = 0; zoomed < (zoom ? 2 : 1); ++zoomed) {
         // Set DIVS_TIME x DIVS_VOLTAGE matrix for oscillograph
-        painter.setMatrix(QMatrix((scopeWidth - 1) / DIVS_TIME, 0, 0, -(scopeHeight - 1) / DIVS_VOLTAGE,
+        painter.setTransform(QTransform((scopeWidth - 1) / DIVS_TIME, 0, 0, -(scopeHeight - 1) / DIVS_VOLTAGE,
                                   (double)(scopeWidth - 1) / 2,
                                   (scopeHeight - 1) * (zoomed + 0.5) + lineHeight * 1.5 + lineHeight * 2.5 * zoomed),
                           false);

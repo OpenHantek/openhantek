@@ -15,6 +15,7 @@
 #include "settings.h"
 #include "sispinbox.h"
 #include "utils/printutils.h"
+#include "viewconstants.h"
 
 template<typename... Args> struct SELECT {
     template<typename C, typename R>
@@ -28,8 +29,14 @@ SpectrumDock::SpectrumDock(DsoSettingsScope *scope, QWidget *parent, Qt::WindowF
 
     // Initialize lists for comboboxes
     this->magnitudeSteps = { 1e0 , 2e0 , 3e0 , 6e0 , 1e1 , 2e1 , 3e1 , 6e1 , 1e2 , 2e2 , 3e2, 6e2 };
-    for (const auto& magnitude: magnitudeSteps)
-        this->magnitudeStrings << valueToString(magnitude, UNIT_DECIBEL, 0);
+    for (const auto& magnitude: magnitudeSteps) {
+        double halfSpan = magnitude * DIVS_VOLTAGE / 2;
+        this->magnitudeStrings << tr("+%1").arg(valueToString(halfSpan, UNIT_DECIBEL, 0));
+    }
+    // Also add dB/div labels for clarity in tooltips
+    for (const auto& magnitude: magnitudeSteps) {
+        this->magnitudeToolTips << tr("%1 dB/div").arg(valueToString(magnitude, UNIT_DECIBEL, 0));
+    }
 
     this->dockLayout = new QGridLayout();
     this->dockLayout->setColumnMinimumWidth(0, 64);
@@ -47,6 +54,10 @@ SpectrumDock::SpectrumDock(DsoSettingsScope *scope, QWidget *parent, Qt::WindowF
         this->dockLayout->addWidget(b.magnitudeComboBox, (int)channel, 1);
 
         b.magnitudeComboBox->addItems(this->magnitudeStrings);
+        // Set tooltips for each item showing dB/div
+        for (int i = 0; i < this->magnitudeStrings.size(); ++i) {
+            b.magnitudeComboBox->setItemData(i, this->magnitudeToolTips[i], Qt::ToolTipRole);
+        }
         this->setMagnitude(channel, scope->spectrum[channel].magnitude);
         this->setUsed(channel, scope->spectrum[channel].used);
 

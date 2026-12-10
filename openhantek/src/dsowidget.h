@@ -36,7 +36,7 @@ class DsoWidget : public QWidget {
     /// \param dataAnalyzer The data analyzer that should be used as data source.
     /// \param parent The parent widget.
     /// \param flags Flags for the window manager.
-    DsoWidget(DsoSettingsScope* scope, DsoSettingsView* view, const Dso::ControlSpecification* spec, QWidget *parent = 0, Qt::WindowFlags flags = 0);
+    DsoWidget(DsoSettingsScope* scope, DsoSettingsView* view, const Dso::ControlSpecification* spec, QWidget *parent = nullptr, Qt::WindowFlags flags = {});
 
     // Data arrived
     void showNew(std::shared_ptr<PPresult> data);
@@ -51,6 +51,7 @@ class DsoWidget : public QWidget {
     void updateSpectrumDetails(ChannelID channel);
     void updateTriggerDetails();
     void updateVoltageDetails(ChannelID channel);
+    void updateChannelInfoLabel(ChannelID channel);
 
     double mainToZoom(double position) const;
     double zoomToMain(double position) const;
@@ -69,20 +70,15 @@ class DsoWidget : public QWidget {
 
     QLabel *swTriggerStatus;    ///< The status of SW trigger
 
-    QHBoxLayout *markerLayout;        ///< The table for the marker details
-    QLabel *markerInfoLabel;          ///< The info about the zoom factor
-    QLabel *markerTimeLabel;          ///< The time period between the markers
-    QLabel *markerFrequencyLabel;     ///< The frequency for the time period
-    QLabel *markerTimebaseLabel;      ///< The timebase for the zoomed scope
-    QLabel *markerFrequencybaseLabel; ///< The frequencybase for the zoomed scope
+
 
     QGridLayout *measurementLayout;            ///< The table for the signal details
     std::vector<QLabel *> measurementNameLabel;      ///< The name of the channel
-    std::vector<QLabel *> measurementGainLabel;      ///< The gain for the voltage (V/div)
-    std::vector<QLabel *> measurementMagnitudeLabel; ///< The magnitude for the spectrum (dB/div)
-    std::vector<QLabel *> measurementMiscLabel;      ///< Coupling or math mode
     std::vector<QLabel *> measurementAmplitudeLabel; ///< Amplitude of the signal (V)
     std::vector<QLabel *> measurementFrequencyLabel; ///< Frequency of the signal (Hz)
+    std::vector<QLabel *> measurementMarker1Label;   ///< Voltage at marker 1
+    std::vector<QLabel *> measurementMarker2Label;   ///< Voltage at marker 2
+    std::vector<QLabel *> measurementMarkerAvgLabel; ///< Average/RMS between markers
 
     DataGrid *cursorDataGrid;
 
@@ -92,6 +88,7 @@ class DsoWidget : public QWidget {
 
     GlScope *mainScope;     ///< The main scope screen
     GlScope *zoomScope;     ///< The optional magnified scope screen
+    std::shared_ptr<PPresult> currentData; ///< Latest analyzed data for marker interpolation
 
   public slots:
     // Horizontal axis
