@@ -51,39 +51,6 @@ DsoWidget::DsoWidget(DsoSettingsScope *scope, DsoSettingsView *view, const Dso::
         if (cursorIndex == 0) updateMarkerDetails();
     });
 
-    // The table for the settings
-    settingsTriggerLabel = new QLabel();
-    settingsTriggerLabel->setMinimumWidth(160);
-    settingsTriggerLabel->setIndent(5);
-    settingsRecordLengthLabel = new QLabel();
-    settingsRecordLengthLabel->setAlignment(Qt::AlignRight);
-    settingsRecordLengthLabel->setPalette(palette);
-    settingsSamplerateLabel = new QLabel();
-    settingsSamplerateLabel->setAlignment(Qt::AlignRight);
-    settingsSamplerateLabel->setPalette(palette);
-    settingsTimebaseLabel = new QLabel();
-    settingsTimebaseLabel->setAlignment(Qt::AlignRight);
-    settingsTimebaseLabel->setPalette(palette);
-    settingsFrequencybaseLabel = new QLabel();
-    settingsFrequencybaseLabel->setAlignment(Qt::AlignRight);
-    settingsFrequencybaseLabel->setPalette(palette);
-    swTriggerStatus = new QLabel();
-    swTriggerStatus->setMinimumWidth(30);
-    swTriggerStatus->setText(tr("TR"));
-    swTriggerStatus->setAlignment(Qt::AlignCenter);
-    swTriggerStatus->setAutoFillBackground(true);
-    swTriggerStatus->setVisible(false);
-    settingsLayout = new QHBoxLayout();
-    settingsLayout->addWidget(swTriggerStatus);
-    settingsLayout->addWidget(settingsTriggerLabel);
-    settingsLayout->addWidget(settingsRecordLengthLabel, 1);
-    settingsLayout->addWidget(settingsSamplerateLabel, 1);
-    settingsLayout->addWidget(settingsTimebaseLabel, 1);
-    settingsLayout->addWidget(settingsFrequencybaseLabel, 1);
-
-    // The table for the marker details
-
-
     // The table for the measurements
     QPalette tablePalette = palette;
     measurementLayout = new QGridLayout();
@@ -196,7 +163,6 @@ DsoWidget::DsoWidget(DsoSettingsScope *scope, DsoSettingsView *view, const Dso::
     mainLayout->setColumnMinimumWidth(4, mainSliders.triggerPositionSlider->postMargin());
     mainLayout->setSpacing(0);
     int row = 0;
-    mainLayout->addLayout(settingsLayout, row++, 1, 1, 5);
     // 5x5 box for mainScope & mainSliders
     mainLayout->setRowMinimumHeight(row + 1, mainSliders.offsetSlider->preMargin());
     mainLayout->setRowMinimumHeight(row + 3, mainSliders.offsetSlider->postMargin());
@@ -560,18 +526,12 @@ void DsoWidget::updateSpectrumDetails(ChannelID channel) {
     updateChannelInfoLabel(channel);
 }
 
-/// \brief Update the label about the trigger settings
+/// \brief Update the trigger info in the trigger source channel's label
 void DsoWidget::updateTriggerDetails() {
-    // Update the trigger details
-    QPalette tablePalette = palette();
-    tablePalette.setColor(QPalette::WindowText, view->screen.voltage[scope->trigger.source]);
-    settingsTriggerLabel->setPalette(tablePalette);
-    QString levelString = valueToString(scope->voltage[scope->trigger.source].trigger, UNIT_VOLTS, 3);
-    QString pretriggerString = tr("%L1%").arg((int)(scope->trigger.position * 100 + 0.5));
-    settingsTriggerLabel->setText(tr("%1  %2  %3  %4")
-                                      .arg(scope->voltage[scope->trigger.source].name,
-                                           Dso::slopeString(scope->trigger.slope), levelString, pretriggerString));
-
+    // Update the trigger source channel's info label
+    if (scope->trigger.source < scope->voltage.size()) {
+        updateChannelInfoLabel(scope->trigger.source);
+    }
     /// \todo This won't work for special trigger sources
 }
 
@@ -607,6 +567,13 @@ void DsoWidget::updateChannelInfoLabel(ChannelID channel) {
         parts.append(tr("±%1").arg(valueToString(halfScale, UNIT_VOLTS, 3)));
     }
     
+    // Trigger info (for trigger source channel)
+    if ((unsigned)channel == scope->trigger.source) {
+        QString levelString = valueToString(scope->voltage[scope->trigger.source].trigger, UNIT_VOLTS, 3);
+        QString pretriggerString = tr("%L1%").arg((int)(scope->trigger.position * 100 + 0.5));
+        parts.append(tr("%1 %2 %3").arg(Dso::slopeString(scope->trigger.slope), levelString, pretriggerString));
+    }
+    
     // Spectrum span
     if (scope->spectrum[channel].used) {
         double halfSpan = scope->spectrum[channel].magnitude * DIVS_VOLTAGE / 2;
@@ -619,20 +586,20 @@ void DsoWidget::updateChannelInfoLabel(ChannelID channel) {
 /// \brief Handles frequencybaseChanged signal from the horizontal dock.
 /// \param frequencybase The frequencybase used for displaying the trace.
 void DsoWidget::updateFrequencybase(double frequencybase) {
-    settingsFrequencybaseLabel->setText(valueToString(frequencybase, UNIT_HERTZ, 4) + tr("/div"));
+    // Top status line removed - frequencybase shown in sidebar
+    updateMarkerDetails();
 }
 
 /// \brief Updates the samplerate field after changing the samplerate.
 /// \param samplerate The samplerate set in the oscilloscope.
 void DsoWidget::updateSamplerate(double samplerate) {
-    settingsSamplerateLabel->setText(valueToString(samplerate, UNIT_SAMPLES, 4) + tr("/s"));
+    // Top status line removed - samplerate shown in sidebar
 }
 
 /// \brief Handles timebaseChanged signal from the horizontal dock.
 /// \param timebase The timebase used for displaying the trace.
 void DsoWidget::updateTimebase(double timebase) {
-    settingsTimebaseLabel->setText(valueToString(timebase, UNIT_SECONDS, 4) + tr("/div"));
-
+    // Top status line removed - timebase shown in sidebar
     updateMarkerDetails();
 }
 
@@ -731,7 +698,7 @@ void DsoWidget::updateVoltageUsed(ChannelID channel, bool used) {
 
 /// \brief Change the record length.
 void DsoWidget::updateRecordLength(unsigned long size) {
-    settingsRecordLengthLabel->setText(valueToString(size, UNIT_SAMPLES, 4));
+    // Top status line removed - record length shown in sidebar
 }
 
 /// \brief Show/hide the zoom view.
@@ -761,13 +728,7 @@ void DsoWidget::showNew(std::shared_ptr<PPresult> data) {
     mainScope->showData(data);
     zoomScope->showData(data);
 
-    if (spec->isSoftwareTriggerDevice) {
-        QPalette triggerLabelPalette = palette();
-        triggerLabelPalette.setColor(QPalette::WindowText, Qt::black);
-        triggerLabelPalette.setColor(QPalette::Window, data->softwareTriggerTriggered ? Qt::green : Qt::red);
-        swTriggerStatus->setPalette(triggerLabelPalette);
-        swTriggerStatus->setVisible(true);
-    }
+    // Top status line removed - software trigger status no longer displayed separately
 
     updateRecordLength(data.get()->sampleCount());
 
