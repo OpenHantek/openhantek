@@ -67,7 +67,7 @@ DsoWidget::DsoWidget(DsoSettingsScope *scope, DsoSettingsView *view, const Dso::
         // Combined channel info: name + mode + range + spectrum span
         measurementNameLabel.push_back(new QLabel());
         measurementNameLabel[channel]->setPalette(tablePalette);
-        measurementNameLabel[channel]->setToolTip(tr("Channel name, coupling mode, voltage range, spectrum span"));
+        measurementNameLabel[channel]->setToolTip(tr("Channel name, coupling mode, voltage range, spectrum span, trigger info (for trigger source channel)"));
         measurementAmplitudeLabel.push_back(new QLabel());
         measurementAmplitudeLabel[channel]->setAlignment(Qt::AlignRight);
         measurementAmplitudeLabel[channel]->setPalette(palette);
