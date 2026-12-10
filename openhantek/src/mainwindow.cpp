@@ -41,6 +41,15 @@ MainWindow::MainWindow(HantekDsoControl *dsoControl, DsoSettings *settings, Expo
     ui->actionZoom->setIcon(iconFont->icon(fa::crop));
     ui->actionCursors->setIcon(iconFont->icon(fa::crosshairs));
 
+    ui->actionManualCommand->setToolTip(tr("Send raw USB commands to the device.\n"
+                                           "Syntax: send bulk|control &lt;code&gt; &lt;hex_data&gt;\n"
+                                           "Example: send bulk 01 00 01 00 00 00 00 00 00 00 00 00\n"
+                                           "Example: send control b5 00 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n"
+                                           "Bulk codes: 00=SETFILTER, 01=SETTRIGGERANDSAMPLERATE, 02=FORCETRIGGER, 03=STARTSAMPLING, 04=ENABLETRIGGER, 05=GETDATA, 06=GETCAPTURESTATE, 07=SETGAIN, 08=SETLOGICALDATA, 09=GETLOGICALDATA, 0a=AUNKNOWN, 0b=BSETCHANNELS, 0c=CSETTRIGGERORSAMPLERATE, 0d=DSETBUFFER, 0e=ESETTRIGGERORSAMPLERATE, 0f=FSETBUFFER\n"
+                                           "Control codes: a2=CONTROL_VALUE, b2=CONTROL_GETSPEED, b3=CONTROL_BEGINCOMMAND, b4=CONTROL_SETOFFSET, b5=CONTROL_SETRELAYS, e0=CONTROL_SETVOLTDIV_CH1, e1=CONTROL_SETVOLTDIV_CH2, e2=CONTROL_SETTIMEDIV, e3=CONTROL_ACQUIRE_HARD_DATA\n"
+                                           "See bulkcode.h and controlcode.h for full reference."));
+    ui->actionManualCommand->setStatusTip(tr("Send raw USB commands: 'send bulk|control &lt;code&gt; &lt;data&gt;'"));
+
     // Window title
     setWindowIcon(QIcon(":openhantek.png"));
     setWindowTitle(
@@ -93,9 +102,15 @@ MainWindow::MainWindow(HantekDsoControl *dsoControl, DsoSettings *settings, Expo
     // Command field inside the status bar
     QLineEdit *commandEdit = new QLineEdit(this);
     commandEdit->hide();
+    commandEdit->setToolTip(tr("Send raw USB commands to the device.\n"
+                               "Syntax: send bulk|control &lt;code&gt; &lt;hex_data&gt;\n"
+                               "Example: send bulk 01 00 01 00 00 00 00 00 00 00 00 00\n"
+                               "Example: send control b5 00 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n"
+                               "Bulk codes: 00=SETFILTER, 01=SETTRIGGERANDSAMPLERATE, 02=FORCETRIGGER, 03=STARTSAMPLING, 04=ENABLETRIGGER, 05=GETDATA, 06=GETCAPTURESTATE, 07=SETGAIN, 08=SETLOGICALDATA, 09=GETLOGICALDATA, 0a=AUNKNOWN, 0b=BSETCHANNELS, 0c=CSETTRIGGERORSAMPLERATE, 0d=DSETBUFFER, 0e=ESETTRIGGERORSAMPLERATE, 0f=FSETBUFFER\n"
+                               "Control codes: a2=CONTROL_VALUE, b2=CONTROL_GETSPEED, b3=CONTROL_BEGINCOMMAND, b4=CONTROL_SETOFFSET, b5=CONTROL_SETRELAYS, e0=CONTROL_SETVOLTDIV_CH1, e1=CONTROL_SETVOLTDIV_CH2, e2=CONTROL_SETTIMEDIV, e3=CONTROL_ACQUIRE_HARD_DATA\n"
+                               "See bulkcode.h and controlcode.h for full reference."));
 
-    statusBar()->addPermanentWidget(commandEdit, 1);
-
+    // Connect Manual Command
     connect(ui->actionManualCommand, &QAction::toggled, [this, commandEdit](bool checked) {
         commandEdit->setVisible(checked);
         if (checked) commandEdit->setFocus();
@@ -105,11 +120,11 @@ MainWindow::MainWindow(HantekDsoControl *dsoControl, DsoSettings *settings, Expo
         Dso::ErrorCode errorCode = dsoControl->stringCommand(commandEdit->text());
         commandEdit->clear();
         this->ui->actionManualCommand->setChecked(false);
-        if (errorCode != Dso::ErrorCode::NONE) statusBar()->showMessage(tr("Invalid command"), 3000);
+        if (errorCode != Dso::ErrorCode::NONE) commandEdit->setToolTip(tr("Invalid command"));
     });
 
-    // Connect general signals
-    connect(dsoControl, &HantekDsoControl::statusMessage, statusBar(), &QStatusBar::showMessage);
+    // Hide status bar - use tooltips instead
+    statusBar()->hide();
 
     // Connect signals to DSO controller and widget
     connect(horizontalDock, &HorizontalDock::samplerateChanged, [dsoControl, this]() {

@@ -169,6 +169,15 @@
    <property name="text">
     <string>Manual command</string>
    </property>
+   <property name="toolTip">
+    <string>Send raw USB commands to the device.
+Syntax: send bulk|control &lt;code&gt; &lt;hex_data&gt;
+Example: send bulk 01 00 01 00 00 00 00 00 00 00 00 00
+Example: send control b5 00 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+Bulk codes: 00=SETFILTER, 01=SETTRIGGERANDSAMPLERATE, 02=FORCETRIGGER, 03=STARTSAMPLING, 04=ENABLETRIGGER, 05=GETDATA, 06=GETCAPTURESTATE, 07=SETGAIN, 08=SETLOGICALDATA, 09=GETLOGICALDATA, 0a=AUNKNOWN, 0b=BSETCHANNELS, 0c=CSETTRIGGERORSAMPLERATE, 0d=DSETBUFFER, 0e=ESETTRIGGERORSAMPLERATE, 0f=FSETBUFFER
+Control codes: a2=CONTROL_VALUE, b2=CONTROL_GETSPEED, b3=CONTROL_BEGINCOMMAND, b4=CONTROL_SETOFFSET, b5=CONTROL_SETRELAYS, e0=CONTROL_SETVOLTDIV_CH1, e1=CONTROL_SETVOLTDIV_CH2, e2=CONTROL_SETTIMEDIV, e3=CONTROL_ACQUIRE_HARD_DATA
+See bulkcode.h and controlcode.h for full reference.</string>
+   </property>
   </action>
   <action name="actionCursors">
    <property name="checkable">
